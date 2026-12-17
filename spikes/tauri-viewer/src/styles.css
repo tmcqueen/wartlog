@@ -93,3 +93,6 @@ button.on { background: var(--sel); color: var(--selfg); }
 .bench p { color: var(--muted); }
 .benchlog, .report { font-family: "Hack", monospace; font-size: 11px; white-space: pre-wrap; }
 .status { display: flex; gap: 6px; padding: 3px 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.plainbench { position: fixed; inset: 0; z-index: 50; overflow: auto; background: var(--bg); font-family: "Hack", monospace; font-size: 12px; }
+.prow { height: 24px; line-height: 24px; padding: 0 8px; white-space: nowrap; }
+.prow:nth-child(odd) { background: var(--alt); }

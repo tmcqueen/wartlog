@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Details, Info, IpcMode, QueryError, QueryResult, Row } from "./api";
-import { ipcThroughput, pageFetchStats, randomJumps, scrollSweep, stats } from "./bench";
+import { idleFrames, ipcThroughput, pageFetchStats, plainScroll, randomJumps, scrollSweep, stats } from "./bench";
 import { LogList, ROW_H } from "./LogList";
 import { QuerySource, RowSource, TailSource } from "./rows";
 
@@ -140,6 +140,8 @@ export function App() {
       if (!src || src.total < 10_000) src = await doQuery("logs", "all", 200_000);
       if (!src || src.total === 0) throw new Error("the store has no rows to scroll; make one with --gen");
       log(`rows: ${src.total}`);
+      results.idle = await idleFrames(3, log);
+      results.plainScroll3000 = await plainScroll(3000, 5, log);
       results.ipc = await ipcThroughput(log);
       for (const m of ["json", "raw"] as const) {
         setMode(m);
@@ -218,6 +220,9 @@ export function App() {
           {live ? "Stop live" : "Live tail"}
         </button>
         <span className="grow" />
+        <button onClick={() => api.openGpuInfo().catch((e) => setStatus(String(e?.message ?? e)))} title="WebKitGTK's own report: is rendering hardware accelerated?">
+          webkit://gpu
+        </button>
         <button onClick={() => setBenchOpen(!benchOpen)}>Bench</button>
       </div>
       <div className="main">

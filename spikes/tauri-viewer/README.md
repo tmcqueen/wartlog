@@ -18,7 +18,8 @@ has to run on valkyrie and nagatha. The cloud can't settle it.
   raw bytes (`fetch_rows_raw`, Tauri 2's binary IPC).
 - UI: query bar with the existing completion (Tab, Ctrl+Space), range, limit, virtualized log
   list, details pane with +/− filters, live tail through wartlogd (a Tauri `Channel`).
-- **Bench panel**: IPC throughput (1 KB to 10 MB), then for each IPC mode a cold and a warm
+- **Bench panel**: two baselines first (idle `requestAnimationFrame` cadence, and scrolling a
+  plain static DOM list with no React, virtualization or IPC), then IPC throughput (1 KB to 10 MB), then for each IPC mode a cold and a warm
   scroll at 3000 px/s, a 20000 px/s fling, and 20 random jumps. It records every frame
   interval and writes a JSON report to `~/.cache/wartlog-spike/report-<host>-<time>.json`.
   The report names the host, CPU, GPUs and driver (from `/sys`), and any WebKit env overrides.
@@ -72,6 +73,11 @@ WEBKIT_DISABLE_COMPOSITING_MODE=1 $B     # last resort, no accelerated compositi
 
 ## Reading the report
 
+- `idle.impliedHz` is the webview's own frame rate with nothing to draw; it should match the
+  display. `plainScroll3000` is WebKitGTK scrolling plain HTML. If that one is already slow, the
+  cost is WebKitGTK's painting (often software rendering), not React or the IPC.
+- The **webkit://gpu** toolbar button opens WebKitGTK's diagnostics page, which says whether
+  compositing is hardware accelerated and by which path.
 - `frameMs.p50` should sit at the display's refresh interval: 16.7 ms at 60 Hz, 6.9 ms at
   144 Hz. `jankOver33ms` counts dropped frames, and `stallsOver100ms` counts frames anyone
   would notice.

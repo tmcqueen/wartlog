@@ -94,3 +94,4 @@ export const ipcPayload = (bytes: number, raw: boolean) => invoke<ArrayBuffer>("
 export const ipcPayloadJson = (bytes: number) => invoke<string>("ipc_payload_json", { bytes });
 export const saveReport = (report: unknown) => invoke<string>("save_report", { report });
 export const quit = () => invoke<void>("quit");
+export const openGpuInfo = () => invoke<void>("open_gpu_info");

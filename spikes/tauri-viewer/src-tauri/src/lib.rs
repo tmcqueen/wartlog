@@ -304,6 +304,18 @@ fn save_report(report: J) -> Result<String, J> {
     Ok(path.display().to_string())
 }
 
+/// Opens WebKitGTK's diagnostics page, which says whether compositing is hardware accelerated
+/// and through which path (DMABUF, GL, software).
+#[tauri::command]
+fn open_gpu_info(app: tauri::AppHandle) -> Result<(), J> {
+    if let Some(w) = app.get_webview_window("gpu") {
+        return w.set_focus().map_err(err);
+    }
+    let url = "webkit://gpu".parse().map_err(err)?;
+    tauri::WebviewWindowBuilder::new(&app, "gpu", tauri::WebviewUrl::External(url)).title("webkit://gpu").inner_size(900.0, 900.0).build().map_err(err)?;
+    Ok(())
+}
+
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
@@ -344,6 +356,7 @@ pub fn run() {
             tail_start,
             tail_stop,
             save_report,
+            open_gpu_info,
             quit
         ])
         .run(tauri::generate_context!())

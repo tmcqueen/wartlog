@@ -80,6 +80,46 @@ export async function randomJumps(el: HTMLElement, src: RowSource, n: number, lo
   return { jumps: n, msUntilPainted: stats(times) };
 }
 
+/** rAF with nothing to draw: the webview's own frame cadence (should match the display). */
+export async function idleFrames(seconds: number, log: (s: string) => void) {
+  log(`idle frames: ${seconds} s`);
+  const deltas: number[] = [];
+  let prev = await frame();
+  const start = prev;
+  while (prev - start < seconds * 1000) {
+    const now = await frame();
+    deltas.push(now - prev);
+    prev = now;
+  }
+  const st = stats(deltas) as { p50: number };
+  return { frameMs: st, impliedHz: Math.round(1000 / st.p50), jankOver33ms: deltas.filter((d) => d > 33.4).length };
+}
+
+/** Scrolls a plain, static DOM list (no React, no virtualization, no IPC): WebKitGTK's own scroll cost. */
+export async function plainScroll(pxPerSec: number, seconds: number, log: (s: string) => void) {
+  log(`plain DOM scroll: ${pxPerSec} px/s for ${seconds} s`);
+  const box = document.createElement("div");
+  box.className = "plainbench";
+  const rows: string[] = [];
+  for (let i = 0; i < 3000; i++) rows.push(`<div class="prow">12-17 13:23:15.078 <b>INFO</b> orders plain row ${i} connection to db-3 timed out after 1259 ms, retry 1 of 5</div>`);
+  box.innerHTML = rows.join("");
+  document.body.appendChild(box);
+  await frame();
+  await frame();
+  const deltas: number[] = [];
+  let prev = await frame();
+  const start = prev;
+  const maxTop = box.scrollHeight - box.clientHeight;
+  while (prev - start < seconds * 1000) {
+    const now = await frame();
+    deltas.push(now - prev);
+    prev = now;
+    box.scrollTop = Math.min(maxTop, ((now - start) / 1000) * pxPerSec);
+  }
+  box.remove();
+  return { pxPerSec, frameMs: stats(deltas), fps: Math.round((deltas.length / (prev - start)) * 10000) / 10, jankOver33ms: deltas.filter((d) => d > 33.4).length };
+}
+
 /** Raw IPC: payloads of several sizes, as bytes and as a JSON string. */
 export async function ipcThroughput(log: (s: string) => void) {
   const sizes = [1_000, 64_000, 1_000_000, 10_000_000];
