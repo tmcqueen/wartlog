@@ -3,7 +3,7 @@
 A local log and trace store for one developer machine. A small daemon (`wartlogd`) collects
 journald, OpenTelemetry (gRPC and HTTP), NDJSON or plain text from pipes and sockets, and
 Kubernetes pod logs into one compact store. You search it with a subset of KQL from the `wl` CLI
-or the Qt desktop viewer. Both read the store files directly, so history works even when the
+or the desktop viewer (Tauri + React). Both read the store files directly, so history works even when the
 daemon is stopped.
 
 Status: MVP. See [the design](docs/superpowers/specs/2026-11-25-wartlog-mvp-design.md) and
@@ -21,7 +21,7 @@ cargo build --release          # wartlogd and wl
 #   cargo build --release -p wartlogd --no-default-features --features otlp,journald
 ```
 
-The viewer needs Qt 6 and builds separately; see [crates/wartlog-viewer](crates/wartlog-viewer/README.md).
+The viewer needs WebKitGTK and builds separately; see [crates/wartlog-viewer](crates/wartlog-viewer/README.md).
 
 ## Run
 
@@ -116,7 +116,7 @@ memory still grows with the number of distinct words in a segment.
 | `wartlog-api` | the daemon API: CBOR messages over a Unix socket, and shared query operations |
 | `wartlogd` | the daemon |
 | `wartlog-cli` | `wl` |
-| `wartlog-viewer` | the desktop viewer (Qt Quick, cxx-qt), not a workspace member |
+| `wartlog-viewer` | the desktop viewer (Tauri 2 + React), not a workspace member |
 
 `bindings/dotnet` holds the C# wrapper over the C ABI, with tests and a sample
 ([README](bindings/dotnet/README.md)).
