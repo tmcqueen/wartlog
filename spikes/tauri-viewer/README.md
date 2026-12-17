@@ -71,6 +71,22 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 $B      # DMABUF errors, slower path
 WEBKIT_DISABLE_COMPOSITING_MODE=1 $B     # last resort, no accelerated compositing
 ```
 
+## nagatha results (2026-12-17)
+
+GTX 1650, driver 615.71, Ubuntu 26.10, KDE Wayland, 1920x1011 window, 60 Hz:
+
+| run | plain HTML scroll | list scroll 3000 px/s | fling 20000 px/s | random jump |
+|---|---|---|---|---|
+| default (DMABUF renderer) | not measured | 38-48 fps | 30-36 fps | ~85 ms |
+| `WEBKIT_DISABLE_DMABUF_RENDERER=1` | **61 fps** | **61 fps, 0 janky frames** | **61 fps** | **41-51 ms** |
+| `GDK_BACKEND=x11` | 60 fps | 49-57 fps | 44-46 fps | 69-79 ms |
+
+`webkit://gpu` showed why the default is slow: the page renders on the GPU, but the GTK3 UI
+process gets "Supported buffers: Shared Memory", so every frame is read back and copied through
+the CPU. modeset, the render node and NVIDIA's GBM library were all in place, so it isn't a
+setup problem. The spike now sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` on NVIDIA by itself
+(`WARTLOG_SPIKE_KEEP_DMABUF=1` to opt out).
+
 ## Reading the report
 
 - `idle.impliedHz` is the webview's own frame rate with nothing to draw; it should match the
@@ -84,6 +100,10 @@ WEBKIT_DISABLE_COMPOSITING_MODE=1 $B     # last resort, no accelerated compositi
 - `framesWithUnloadedRows` counts frames that showed a `…` placeholder row, meaning the IPC
   fell behind the scroll. Expect a few on the cold sweep and the fling, and none on the warm
   sweep.
+- `coldFullSweep3s` drags from top to bottom of the whole result in 3 s on rows that aren't
+  loaded yet, like pulling the scrollbar. Every frame lands on rows nobody has fetched, so
+  placeholders during the drag are expected; what matters is that rows appear as soon as it
+  stops. `warmFullSweep3s` repeats it after the background fill and should show none.
 - `jumps.msUntilPainted` is how long a jump (a scrollbar drag or Ctrl+End) takes to show
   real rows. Under about 100 ms feels instant.
 - `pageFetch.roundTripMs` vs `rustMs`: the gap between them is IPC and JS parse overhead.

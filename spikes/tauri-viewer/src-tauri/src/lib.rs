@@ -321,7 +321,21 @@ fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+/// WebKitGTK's DMABUF renderer falls back to shared-memory buffers on NVIDIA (seen on nagatha:
+/// GTX 1650, driver 615, KDE Wayland, everything configured right), which costs a GPU readback and
+/// CPU copy per frame: 38-48 fps. The older path runs at a steady 60 there. Tauri's docs suggest
+/// the same switch. Set WARTLOG_SPIKE_KEEP_DMABUF=1 to measure the DMABUF path anyway.
+fn nvidia_workaround() {
+    let nvidia = gpus().iter().any(|g| g.contains("NVIDIA"));
+    if nvidia && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::env::var_os("WARTLOG_SPIKE_KEEP_DMABUF").is_none() {
+        // before any other thread starts
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        eprintln!("NVIDIA GPU: set WEBKIT_DISABLE_DMABUF_RENDERER=1 (WARTLOG_SPIKE_KEEP_DMABUF=1 to keep DMABUF)");
+    }
+}
+
 pub fn run() {
+    nvidia_workaround();
     let root = std::env::var_os("WARTLOG_STORE").map(PathBuf::from).unwrap_or_else(wartlog_store::default_root);
     let socket = std::env::var_os("WARTLOG_SOCKET").map(PathBuf::from).unwrap_or_else(wartlog_api::api_socket_path);
     let schema = Arc::new(Mutex::new(Schema { tables: vec!["logs".into(), "spans".into()], ..Default::default() }));

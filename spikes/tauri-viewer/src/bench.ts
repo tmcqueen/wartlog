@@ -58,6 +58,49 @@ export async function scrollSweep(el: HTMLElement, src: RowSource, pxPerSec: num
   };
 }
 
+/**
+ * Drags from the top to the bottom of the whole result in `seconds`, like pulling the scrollbar,
+ * on rows that are not loaded yet. Counts the frames that showed placeholders and the longest
+ * run of them: the "everything blanks out on the first scroll" case.
+ */
+export async function fullSweep(el: HTMLElement, src: RowSource, seconds: number, log: (s: string) => void) {
+  log(`full sweep: top to bottom in ${seconds} s`);
+  el.scrollTop = 0;
+  await frame();
+  const maxTop = el.scrollHeight - el.clientHeight;
+  const deltas: number[] = [];
+  let blank = 0;
+  let streak = 0;
+  let longest = 0;
+  let missingRows = 0;
+  let prev = await frame();
+  const start = prev;
+  for (;;) {
+    const now = await frame();
+    deltas.push(now - prev);
+    const miss = visibleMissing(el, src);
+    missingRows += miss;
+    if (miss > 0) {
+      blank++;
+      streak += now - prev;
+      longest = Math.max(longest, streak);
+    } else streak = 0;
+    prev = now;
+    if (el.scrollTop >= maxTop) break;
+    el.scrollTop = Math.min(maxTop, ((now - start) / 1000 / seconds) * maxTop);
+  }
+  const visible = Math.ceil(el.clientHeight / ROW_H);
+  return {
+    seconds,
+    rows: src.total,
+    frames: deltas.length,
+    frameMs: stats(deltas),
+    framesWithUnloadedRows: blank,
+    unloadedShare: Math.round((missingRows / (deltas.length * visible)) * 1000) / 1000,
+    longestBlankMs: Math.round(longest),
+  };
+}
+
 /** Jumps to random places and measures until every visible row is drawn with data. */
 export async function randomJumps(el: HTMLElement, src: RowSource, n: number, log: (s: string) => void) {
   log(`random jumps: ${n}`);

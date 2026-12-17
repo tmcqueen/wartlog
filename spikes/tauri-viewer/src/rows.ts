@@ -11,9 +11,26 @@ export interface RowSource {
   ensure(a: number, b: number): void;
 }
 
+/**
+ * Pages of a query result held in Rust. Only two requests are ever in flight, and each time one
+ * finishes the next page is chosen fresh: first whatever is on screen now, then the pages ahead in
+ * the scroll direction, then one behind. A fast scroll therefore never queues up requests for rows
+ * that have already gone by (the first version fired them all, and a fast first scroll showed
+ * nothing but placeholders until the backlog drained). When nothing is needed, it fills in the
+ * rest of a result of up to BACKGROUND_MAX rows, so later scrolling never waits.
+ */
 export class QuerySource implements RowSource {
   private pages = new Map<number, Row[]>();
   private inflight = new Set<number>();
+  private visA = 0;
+  private visB = 0;
+  private dir = 1;
+  private fillNext = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+  static MAX_INFLIGHT = 2;
+  static AHEAD = 3;
+  static BACKGROUND_MAX = 250_000;
   constructor(
     readonly qid: number,
     readonly total: number,
@@ -28,19 +45,71 @@ export class QuerySource implements RowSource {
   }
 
   ensure(a: number, b: number) {
-    const lo = Math.max(0, Math.floor((a - PAGE / 2) / PAGE));
-    const hi = Math.min(Math.floor((this.total - 1) / PAGE), Math.floor((b + PAGE / 2) / PAGE));
-    for (let p = lo; p <= hi; p++) {
-      if (this.pages.has(p) || this.inflight.has(p)) continue;
-      this.inflight.add(p);
-      fetchPage(this.qid, p * PAGE, PAGE, this.mode())
-        .then((page) => {
-          this.pages.set(p, page.rows);
-          this.changed();
-        })
-        .catch(this.failed)
-        .finally(() => this.inflight.delete(p));
+    if (a !== this.visA) this.dir = a > this.visA ? 1 : -1;
+    this.visA = a;
+    this.visB = b;
+    this.pump();
+  }
+
+  dispose() {
+    this.disposed = true;
+    clearTimeout(this.idleTimer);
+  }
+
+  private lastPage() {
+    return Math.floor((this.total - 1) / PAGE);
+  }
+
+  private missing(p: number) {
+    return p >= 0 && p <= this.lastPage() && !this.pages.has(p) && !this.inflight.has(p);
+  }
+
+  /** The most urgent page not loaded or loading, or -1. */
+  private nextWanted(): number {
+    const a = Math.floor(this.visA / PAGE);
+    const b = Math.floor(this.visB / PAGE);
+    for (let p = a; p <= b; p++) if (this.missing(p)) return p;
+    for (let k = 1; k <= QuerySource.AHEAD; k++) {
+      const p = this.dir > 0 ? b + k : a - k;
+      if (this.missing(p)) return p;
     }
+    const behind = this.dir > 0 ? a - 1 : b + 1;
+    return this.missing(behind) ? behind : -1;
+  }
+
+  private pump() {
+    if (this.disposed || this.total === 0) return;
+    while (this.inflight.size < QuerySource.MAX_INFLIGHT) {
+      const p = this.nextWanted();
+      if (p < 0) break;
+      this.load(p);
+    }
+    if (this.inflight.size === 0) this.scheduleFill();
+  }
+
+  private scheduleFill() {
+    clearTimeout(this.idleTimer);
+    if (this.total > QuerySource.BACKGROUND_MAX) return;
+    this.idleTimer = setTimeout(() => {
+      if (this.disposed || this.inflight.size > 0) return;
+      while (this.fillNext <= this.lastPage() && !this.missing(this.fillNext)) this.fillNext++;
+      if (this.fillNext <= this.lastPage()) this.load(this.fillNext);
+    }, 50);
+  }
+
+  private load(p: number) {
+    this.inflight.add(p);
+    fetchPage(this.qid, p * PAGE, PAGE, this.mode())
+      .then((page) => {
+        if (this.disposed) return;
+        this.pages.set(p, page.rows);
+        this.changed();
+      })
+      .catch(this.failed)
+      .finally(() => {
+        this.inflight.delete(p);
+        this.pump();
+      });
   }
 
   loadedPages() {

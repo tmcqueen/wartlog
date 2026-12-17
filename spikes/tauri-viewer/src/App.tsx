@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Details, Info, IpcMode, QueryError, QueryResult, Row } from "./api";
-import { idleFrames, ipcThroughput, pageFetchStats, plainScroll, randomJumps, scrollSweep, stats } from "./bench";
+import { fullSweep, idleFrames, ipcThroughput, pageFetchStats, plainScroll, randomJumps, scrollSweep, stats } from "./bench";
 import { LogList, ROW_H } from "./LogList";
 import { QuerySource, RowSource, TailSource } from "./rows";
 
@@ -43,7 +43,10 @@ export function App() {
         const src = new QuerySource(res.qid, res.total, () => modeRef.current, bump, (e) => setStatus("Page fetch failed: " + JSON.stringify(e)));
         setError(null);
         setMeta(res);
-        setSource(src);
+        setSource((old) => {
+          if (old instanceof QuerySource) old.dispose();
+          return src;
+        });
         setSelected(-1);
         if (scrollRef.current) scrollRef.current.scrollTop = 0;
         setStatus(
@@ -149,10 +152,14 @@ export function App() {
         const fresh = await doQuery("logs", "all", src.total);
         await new Promise((r) => setTimeout(r, 300));
         const r: Record<string, unknown> = {};
-        r.coldSweep3000 = await scrollSweep(el, fresh!, 3000, 6, log);
-        r.warmSweep3000 = await scrollSweep(el, fresh!, 3000, 6, log);
-        r.fling20000 = await scrollSweep(el, fresh!, 20000, 4, log);
-        r.jumps = await randomJumps(el, fresh!, 20, log);
+        r.coldFullSweep3s = await fullSweep(el, fresh!, 3, log);
+        const fresh2 = await doQuery("logs", "all", src.total);
+        await new Promise((r) => setTimeout(r, 300));
+        r.coldFullSweep10s = await fullSweep(el, fresh2!, 10, log);
+        r.warmFullSweep3s = await fullSweep(el, fresh2!, 3, log);
+        r.warmSweep3000 = await scrollSweep(el, fresh2!, 3000, 6, log);
+        r.fling20000 = await scrollSweep(el, fresh2!, 20000, 4, log);
+        r.jumps = await randomJumps(el, fresh2!, 20, log);
         results[m] = r;
       }
       results.pageFetch = pageFetchStats();
