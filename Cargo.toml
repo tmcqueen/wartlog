@@ -11,7 +11,7 @@ members = [
     "crates/wartlog",
     "crates/wartlog-ffi",
 ]
-# The viewer needs Qt 6 and is built on its own: cargo build -p wartlog-viewer (see crates/wartlog-viewer/README.md)
+# The viewer needs WebKitGTK and is built on its own (see crates/wartlog-viewer/README.md)
 exclude = ["spikes", "crates/wartlog-viewer"]
 
 [workspace.package]

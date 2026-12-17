@@ -1,4 +1,4 @@
-//! Viewer logic that does not touch Qt: query editing for click-to-filter, completion, and the
+//! Viewer logic that does not touch the UI toolkit: query editing for click-to-filter, completion, and the
 //! JSON the QML side renders. Unit tested without a display.
 
 use serde_json::{json, Value as J};
@@ -143,7 +143,7 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// Body as Qt rich text with template arguments highlighted.
+/// Body as HTML with template arguments highlighted.
 pub fn body_html(template: Option<&str>, body: &str, accent: &str) -> String {
     let one_line = |s: &str| esc(&s.replace('\n', " ⏎ "));
     let Some(t) = template.filter(|t| !t.is_empty()) else { return one_line(body) };
