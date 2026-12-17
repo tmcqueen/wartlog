@@ -1,0 +1,40 @@
+[package]
+name = "wartlog-tauri-spike"
+description = "Throwaway spike: the WartLog viewer as Tauri 2 + React, to measure WebKitGTK on KDE Wayland"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.93"
+license = "Apache-2.0"
+publish = false
+
+# Not a workspace member: it needs WebKitGTK development files.
+[workspace]
+resolver = "3"
+
+[lib]
+name = "wartlog_tauri_spike_lib"
+crate-type = ["rlib"]
+
+[features]
+# Plain `cargo build` serves the committed ../dist. `npm run tauri dev` turns this off to use Vite.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+wartlog-model = { path = "../../../crates/wartlog-model" }
+wartlog-store = { path = "../../../crates/wartlog-store" }
+wartlog-query = { path = "../../../crates/wartlog-query" }
+wartlog-api = { path = "../../../crates/wartlog-api" }
+wartlog = { path = "../../../crates/wartlog" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+libc = "0.2"
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+debug = 1
